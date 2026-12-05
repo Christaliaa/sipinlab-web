@@ -1,16 +1,26 @@
 <script setup>
-import { useRouter } from 'vue-router'
+import { computed } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 import AppIcon from '@/components/base/AppIcon.vue'
 import StatusBadge from '@/components/base/StatusBadge.vue'
 
 defineProps({ title: { type: String, default: '' } })
 const emit = defineEmits(['toggle-menu'])
+
 const router = useRouter()
+const route = useRoute()
+const auth = useAuthStore()
 
-// Sementara memakai data tetap. Pada Modul 6 diganti data dari store Pinia.
-const user = { name: 'Admin Laboratorium', role: 'admin' }
+// Breadcrumb dibuat berdasarkan route.matched dan meta.title
+const breadcrumb = computed(() =>
+  route.matched
+    .filter((item) => item.meta.title)
+    .map((item) => item.meta.title)
+)
 
-function keluar() {
+async function keluar() {
+  await auth.logout()
   router.push({ name: 'login' })
 }
 </script>
@@ -20,14 +30,27 @@ function keluar() {
     <button class="menu-btn" aria-label="Buka menu" @click="emit('toggle-menu')">
       <AppIcon name="menu" />
     </button>
-    <h2 class="title">{{ title }}</h2>
+
+    <div class="page-heading">
+      <h2 class="title">{{ title }}</h2>
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <span v-for="(item, index) in breadcrumb" :key="index">
+          <span v-if="index > 0" class="separator">/</span>
+          {{ item }}
+        </span>
+      </nav>
+    </div>
 
     <div class="user">
       <div class="user-info">
-        <strong>{{ user.name }}</strong>
-        <StatusBadge :value="user.role" />
+        <strong>{{ auth.user?.name }}</strong>
+        <StatusBadge v-if="auth.user" :value="auth.user.role" />
       </div>
-      <div class="avatar" aria-hidden="true">{{ user.name.charAt(0) }}</div>
+
+      <div class="avatar" aria-hidden="true">
+        {{ auth.user?.name?.charAt(0) }}
+      </div>
+
       <button class="logout" title="Keluar" @click="keluar">
         <AppIcon name="logout" />
         <span>Keluar</span>
@@ -38,12 +61,15 @@ function keluar() {
 
 <style scoped>
 .topbar {
-  height: var(--topbar-height); display: flex; align-items: center; gap: var(--space-3);
+  min-height: var(--topbar-height); display: flex; align-items: center; gap: var(--space-3);
   padding: 0 var(--space-5); background: var(--color-surface);
   border-bottom: 1px solid var(--color-border); position: sticky; top: 0; z-index: 20;
 }
 .menu-btn { display: none; border: 0; background: none; cursor: pointer; color: var(--color-text); }
+.page-heading { display: flex; flex-direction: column; gap: 3px; }
 .title { font-size: var(--font-size-md); font-weight: 600; color: var(--color-text-muted); }
+.breadcrumb { display: flex; flex-wrap: wrap; gap: 6px; font-size: var(--font-size-xs); color: var(--color-text-muted); }
+.separator { margin-right: 6px; }
 .user { margin-left: auto; display: flex; align-items: center; gap: var(--space-3); }
 .user-info { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.3; }
 .avatar {

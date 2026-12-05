@@ -15,6 +15,7 @@ const menu = [
   { to: '/', label: 'Dasbor', icon: 'dashboard' },
   { to: '/alat', label: 'Data Alat', icon: 'box' },
   { to: '/kategori', label: 'Kategori', icon: 'tag' },
+  { to: '/profil', label: 'Profil', icon: 'user' },
   { to: '/peminjaman', label: 'Peminjaman', icon: 'clipboard' },
 ]
 </script>
