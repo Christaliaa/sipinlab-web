@@ -47,8 +47,9 @@ async function keluar() {
         <StatusBadge v-if="auth.user" :value="auth.user.role" />
       </div>
 
+      <!-- Avatar menggunakan getter initials dari Pinia Store -->
       <div class="avatar" aria-hidden="true">
-        {{ auth.user?.name?.charAt(0) }}
+        {{ auth.initials }}
       </div>
 
       <button class="logout" title="Keluar" @click="keluar">
