@@ -1,9 +1,12 @@
 <script setup>
 import { onMounted, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+
 import { getAlat } from '@/services/alatService'
 import { getKategori } from '@/services/kategoriService'
 import { pesanGalat } from '@/utils/errors'
+import { opsiKondisi } from '@/utils/format'
+
 import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
@@ -14,6 +17,7 @@ import EmptyState from '@/components/base/EmptyState.vue'
 import AlertMessage from '@/components/base/AlertMessage.vue'
 
 const router = useRouter()
+const route = useRoute()
 
 const daftarAlat = ref([])
 const meta = ref({ current_page: 1, last_page: 1, total: 0 })
@@ -21,9 +25,15 @@ const opsiKategori = ref([])
 const loading = ref(false)
 const galat = ref('')
 
-// Parameter pencarian yang dikirim ke API
-const filter = reactive({ search: '', kategori_id: '', page: 1 })
+// Membaca parameter filter dari URL
+const filter = reactive({
+  search: String(route.query.search || ''),
+  kategori_id: String(route.query.kategori_id || ''),
+  kondisi: '',
+  page: Math.max(1, Number(route.query.page) || 1),
+})
 
+// Memuat data alat dari API
 async function muatAlat() {
   loading.value = true
   galat.value = ''
@@ -39,41 +49,74 @@ async function muatAlat() {
   }
 }
 
+// Memuat pilihan kategori
 async function muatKategori() {
-  const kategori = await getKategori()
-  opsiKategori.value = kategori.map((k) => ({
-    value: k.id,
-    label: k.nama,
-  }))
+  try {
+    const kategori = await getKategori()
+    opsiKategori.value = kategori.map((k) => ({
+      value: k.id,
+      label: k.nama,
+    }))
+  } catch (error) {
+    galat.value = pesanGalat(error)
+  }
 }
 
-// Debounce: tunggu 400 ms setelah pengguna berhenti mengetik
+// Menyimpan parameter pencarian, kategori, dan halaman ke URL
+function sinkronisasiUrl() {
+  router.replace({
+    query: {
+      ...route.query,
+      search: filter.search || undefined,
+      kategori_id: filter.kategori_id || undefined,
+      page: filter.page > 1 ? String(filter.page) : undefined,
+    },
+  })
+}
+
+// Debounce pencarian: tunggu 400 ms setelah pengguna berhenti mengetik
 let penunda
 
 watch(
   () => filter.search,
   () => {
     clearTimeout(penunda)
+
     penunda = setTimeout(() => {
       filter.page = 1
+      sinkronisasiUrl()
       muatAlat()
     }, 400)
   },
 )
 
+// Memantau perubahan kategori
 watch(
   () => filter.kategori_id,
+  () => {
+    filter.page = 1
+    sinkronisasiUrl()
+    muatAlat()
+  },
+)
+
+// Memantau perubahan kondisi
+watch(
+  () => filter.kondisi,
   () => {
     filter.page = 1
     muatAlat()
   },
 )
 
+// Mengganti halaman
 function gantiHalaman(halaman) {
   filter.page = halaman
+  sinkronisasiUrl()
   muatAlat()
 }
 
+// Memuat data ketika halaman pertama kali dibuka
 onMounted(() => {
   muatAlat()
   muatKategori()
@@ -105,6 +148,12 @@ onMounted(() => {
           :options="opsiKategori"
           placeholder="Semua kategori"
         />
+
+        <BaseSelect
+          v-model="filter.kondisi"
+          :options="opsiKondisi"
+          placeholder="Semua kondisi"
+        />
       </div>
 
       <AlertMessage :message="galat" />
@@ -124,7 +173,9 @@ onMounted(() => {
 
           <tbody :class="{ memuat: loading }">
             <tr v-for="alat in daftarAlat" :key="alat.id">
-              <td><code>{{ alat.kode }}</code></td>
+              <td>
+                <code>{{ alat.kode }}</code>
+              </td>
 
               <td>
                 <strong>{{ alat.nama }}</strong>
@@ -135,7 +186,13 @@ onMounted(() => {
               <td>{{ alat.lokasi }}</td>
 
               <td class="text-right">
-                <strong>{{ alat.jumlah_tersedia }}</strong>
+                <strong
+                  :class="{
+                    'stok-kosong': Number(alat.jumlah_tersedia) === 0,
+                  }"
+                >
+                  {{ alat.jumlah_tersedia }}
+                </strong>
                 <span class="text-muted"> / {{ alat.jumlah_total }}</span>
               </td>
 
@@ -167,5 +224,9 @@ code {
   background: var(--color-bg);
   padding: 2px 6px;
   border-radius: var(--radius-sm);
+}
+
+.stok-kosong {
+  color: red;
 }
 </style>
