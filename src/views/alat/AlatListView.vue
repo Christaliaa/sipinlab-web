@@ -2,8 +2,10 @@
 import { onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { getAlat } from '@/services/alatService'
+import { deleteAlat, getAlat } from '@/services/alatService'
 import { getKategori } from '@/services/kategoriService'
+import { useAuthStore } from '@/stores/auth'
+import { useToastStore } from '@/stores/toast'
 import { pesanGalat } from '@/utils/errors'
 import { opsiKondisi } from '@/utils/format'
 
@@ -18,6 +20,9 @@ import AlertMessage from '@/components/base/AlertMessage.vue'
 
 const router = useRouter()
 const route = useRoute()
+
+const auth = useAuthStore()
+const toast = useToastStore()
 
 const daftarAlat = ref([])
 const meta = ref({ current_page: 1, last_page: 1, total: 0 })
@@ -116,6 +121,19 @@ function gantiHalaman(halaman) {
   muatAlat()
 }
 
+// Menghapus data alat
+async function hapus(alat) {
+  if (!confirm(`Hapus alat "${alat.nama}"?`)) return
+
+  try {
+    const hasil = await deleteAlat(alat.id)
+    toast.success(hasil.message)
+    muatAlat()
+  } catch (error) {
+    toast.error(pesanGalat(error))
+  }
+}
+
 // Memuat data ketika halaman pertama kali dibuka
 onMounted(() => {
   muatAlat()
@@ -168,6 +186,7 @@ onMounted(() => {
               <th>Lokasi</th>
               <th class="text-right">Tersedia</th>
               <th>Kondisi</th>
+              <th class="text-right">Aksi</th>
             </tr>
           </thead>
 
@@ -198,6 +217,27 @@ onMounted(() => {
 
               <td>
                 <StatusBadge :value="alat.kondisi" />
+              </td>
+
+              <td>
+                <div class="actions">
+                  <BaseButton
+                    variant="secondary"
+                    size="sm"
+                    @click="router.push(`/alat/${alat.id}/ubah`)"
+                  >
+                    <AppIcon name="edit" :size="16" /> Ubah
+                  </BaseButton>
+
+                  <BaseButton
+                    v-if="auth.isAdmin"
+                    variant="danger"
+                    size="sm"
+                    @click="hapus(alat)"
+                  >
+                    <AppIcon name="trash" :size="16" /> Hapus
+                  </BaseButton>
+                </div>
               </td>
             </tr>
           </tbody>
