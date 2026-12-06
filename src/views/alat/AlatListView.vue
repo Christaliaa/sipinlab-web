@@ -17,6 +17,7 @@ import StatusBadge from '@/components/base/StatusBadge.vue'
 import PaginationBar from '@/components/base/PaginationBar.vue'
 import EmptyState from '@/components/base/EmptyState.vue'
 import AlertMessage from '@/components/base/AlertMessage.vue'
+import ConfirmDialog from '@/components/base/ConfirmDialog.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -29,6 +30,11 @@ const meta = ref({ current_page: 1, last_page: 1, total: 0 })
 const opsiKategori = ref([])
 const loading = ref(false)
 const galat = ref('')
+
+// State dialog konfirmasi
+const dialogHapus = ref(false)
+const alatDipilih = ref(null)
+const menghapus = ref(false)
 
 // Membaca parameter filter dari URL
 const filter = reactive({
@@ -79,7 +85,7 @@ function sinkronisasiUrl() {
   })
 }
 
-// Debounce pencarian: tunggu 400 ms setelah pengguna berhenti mengetik
+// Debounce pencarian
 let penunda
 
 watch(
@@ -121,16 +127,43 @@ function gantiHalaman(halaman) {
   muatAlat()
 }
 
-// Menghapus data alat
-async function hapus(alat) {
-  if (!confirm(`Hapus alat "${alat.nama}"?`)) return
+// Membuka halaman detail alat
+function lihatDetail(alat) {
+  router.push(`/alat/${alat.id}`)
+}
+
+// Membuka dialog konfirmasi penghapusan
+function konfirmasiHapus(alat) {
+  alatDipilih.value = alat
+  dialogHapus.value = true
+}
+
+// Membatalkan penghapusan
+function batalHapus() {
+  if (menghapus.value) return
+
+  dialogHapus.value = false
+  alatDipilih.value = null
+}
+
+// Menghapus alat setelah dikonfirmasi
+async function hapus() {
+  if (!alatDipilih.value || menghapus.value) return
+
+  menghapus.value = true
 
   try {
-    const hasil = await deleteAlat(alat.id)
+    const hasil = await deleteAlat(alatDipilih.value.id)
+
     toast.success(hasil.message)
-    muatAlat()
+    dialogHapus.value = false
+    alatDipilih.value = null
+
+    await muatAlat()
   } catch (error) {
     toast.error(pesanGalat(error))
+  } finally {
+    menghapus.value = false
   }
 }
 
@@ -224,6 +257,14 @@ onMounted(() => {
                   <BaseButton
                     variant="secondary"
                     size="sm"
+                    @click="lihatDetail(alat)"
+                  >
+                    <AppIcon name="eye" :size="16" /> Detail
+                  </BaseButton>
+
+                  <BaseButton
+                    variant="secondary"
+                    size="sm"
                     @click="router.push(`/alat/${alat.id}/ubah`)"
                   >
                     <AppIcon name="edit" :size="16" /> Ubah
@@ -233,7 +274,7 @@ onMounted(() => {
                     v-if="auth.isAdmin"
                     variant="danger"
                     size="sm"
-                    @click="hapus(alat)"
+                    @click="konfirmasiHapus(alat)"
                   >
                     <AppIcon name="trash" :size="16" /> Hapus
                   </BaseButton>
@@ -251,6 +292,16 @@ onMounted(() => {
 
       <PaginationBar :meta="meta" @change="gantiHalaman" />
     </section>
+
+    <ConfirmDialog
+      :show="dialogHapus"
+      title="Hapus alat?"
+      message="Apakah Anda yakin ingin menghapus alat"
+      :item-name="alatDipilih?.nama"
+      :loading="menghapus"
+      @cancel="batalHapus"
+      @confirm="hapus"
+    />
   </div>
 </template>
 

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
 import { useToastStore } from '@/stores/toast'
 import {
@@ -35,6 +35,11 @@ const menyimpan = ref(false)
 const galat = ref('')
 const errors = ref({})
 
+// State untuk mendeteksi perubahan formulir
+const dataSiap = ref(false)
+const sudahDisimpan = ref(false)
+const kondisiAwal = ref('')
+
 const form = reactive({
   kategori_id: '',
   kode: '',
@@ -47,6 +52,28 @@ const form = reactive({
 })
 
 const stokInfo = ref('')
+
+// Membandingkan data formulir dengan kondisi awal
+const formBerubah = computed(() => {
+  return JSON.stringify(form) !== kondisiAwal.value
+})
+
+// Menyimpan kondisi awal formulir
+function simpanKondisiAwal() {
+  kondisiAwal.value = JSON.stringify(form)
+  dataSiap.value = true
+}
+
+// Mencegah pengguna meninggalkan formulir yang belum disimpan
+onBeforeRouteLeave(() => {
+  if (!dataSiap.value || sudahDisimpan.value || !formBerubah.value) {
+    return true
+  }
+
+  return window.confirm(
+    'Anda memiliki perubahan yang belum disimpan. Apakah Anda yakin ingin meninggalkan halaman ini?'
+  )
+})
 
 // Validasi sisi klien
 function validasiKlien() {
@@ -98,7 +125,11 @@ async function simpan() {
       : await createAlat(payload)
 
     toast.success(hasil.message)
-    router.push({ name: 'alat' })
+
+    // Menandai formulir sudah berhasil disimpan
+    sudahDisimpan.value = true
+
+    await router.push({ name: 'alat' })
   } catch (error) {
     errors.value = galatValidasi(error)
 
@@ -142,6 +173,9 @@ onMounted(async () => {
     galat.value = pesanGalat(error)
   } finally {
     loading.value = false
+
+    // Menyimpan kondisi awal setelah data selesai dimuat
+    simpanKondisiAwal()
   }
 })
 </script>

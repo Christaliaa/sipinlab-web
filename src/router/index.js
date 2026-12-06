@@ -1,4 +1,3 @@
-// src/router/index.js (versi Modul 6)
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import AppLayout from '@/layouts/AppLayout.vue'
@@ -13,20 +12,66 @@ const routes = [
     meta: { title: 'Masuk', guest: true },
   },
   {
-    // Semua halaman di dalam "children" memakai AppLayout
-    // dan wajib login untuk mengaksesnya.
     path: '/',
     component: AppLayout,
     meta: { requiresAuth: true },
     children: [
-      { path: '', name: 'dashboard', component: () => import('@/views/DashboardView.vue'), meta: { title: 'Dasbor' } },
-      { path: 'alat', name: 'alat', component: () => import('@/views/alat/AlatListView.vue'), meta: { title: 'Data Alat' } },
-      { path: 'alat/tambah', name: 'alat-tambah', component: () => import('@/views/alat/AlatFormView.vue'), meta: { title: 'Tambah Alat' } },
-      { path: 'alat/:id/ubah', name: 'alat-ubah', component: () => import('@/views/alat/AlatFormView.vue'), props: true, meta: { title: 'Ubah Alat' } },
-      { path: 'kategori', name: 'kategori', component: () => import('@/views/KategoriView.vue'), meta: { title: 'Kategori' } },
-      { path: 'profil', name: 'profil', component: ProfilView, meta: { title: 'Profil' } },
-      { path: 'peminjaman', name: 'peminjaman', component: () => import('@/views/peminjaman/PeminjamanListView.vue'), meta: { title: 'Peminjaman' } },
-      { path: 'peminjaman/tambah', name: 'peminjaman-tambah', component: () => import('@/views/peminjaman/PeminjamanFormView.vue'), meta: { title: 'Catat Peminjaman' } },
+      {
+        path: '',
+        name: 'dashboard',
+        component: () => import('@/views/DashboardView.vue'),
+        meta: { title: 'Dasbor' },
+      },
+      {
+        path: 'alat',
+        name: 'alat',
+        component: () => import('@/views/alat/AlatListView.vue'),
+        meta: { title: 'Data Alat' },
+      },
+      {
+        path: 'alat/tambah',
+        name: 'alat-tambah',
+        component: () => import('@/views/alat/AlatFormView.vue'),
+        meta: { title: 'Tambah Alat' },
+      },
+      {
+        path: 'alat/:id',
+        name: 'alat-detail',
+        component: () => import('@/views/alat/DetailAlatView.vue'),
+        props: true,
+        meta: { title: 'Detail Alat' },
+      },
+      {
+        path: 'alat/:id/ubah',
+        name: 'alat-ubah',
+        component: () => import('@/views/alat/AlatFormView.vue'),
+        props: true,
+        meta: { title: 'Ubah Alat' },
+      },
+      {
+        path: 'kategori',
+        name: 'kategori',
+        component: () => import('@/views/KategoriView.vue'),
+        meta: { title: 'Kategori' },
+      },
+      {
+        path: 'profil',
+        name: 'profil',
+        component: ProfilView,
+        meta: { title: 'Profil' },
+      },
+      {
+        path: 'peminjaman',
+        name: 'peminjaman',
+        component: () => import('@/views/peminjaman/PeminjamanListView.vue'),
+        meta: { title: 'Peminjaman' },
+      },
+      {
+        path: 'peminjaman/tambah',
+        name: 'peminjaman-tambah',
+        component: () => import('@/views/peminjaman/PeminjamanFormView.vue'),
+        meta: { title: 'Catat Peminjaman' },
+      },
     ],
   },
   {
@@ -43,12 +88,14 @@ const router = createRouter({
   scrollBehavior: () => ({ top: 0 }),
 })
 
-// Melindungi rute berdasarkan status autentikasi
 router.beforeEach((to) => {
   const auth = useAuthStore()
 
-  if (to.matched.some((r) => r.meta.requiresAuth) && !auth.isLoggedIn) {
-    return { name: 'login', query: { redirect: to.fullPath } }
+  if (to.matched.some((record) => record.meta.requiresAuth) && !auth.isLoggedIn) {
+    return {
+      name: 'login',
+      query: { redirect: to.fullPath },
+    }
   }
 
   if (to.meta.guest && auth.isLoggedIn) {
@@ -56,9 +103,10 @@ router.beforeEach((to) => {
   }
 })
 
-// Ubah judul tab peramban sesuai halaman
 router.afterEach((to) => {
-  document.title = to.meta.title ? `${to.meta.title} · SIPINLAB` : 'SIPINLAB'
+  document.title = to.meta.title
+    ? `${to.meta.title} · SIPINLAB`
+    : 'SIPINLAB'
 })
 
 export default router

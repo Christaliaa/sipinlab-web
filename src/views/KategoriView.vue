@@ -15,6 +15,7 @@ import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseInput from '@/components/base/BaseInput.vue'
 import AlertMessage from '@/components/base/AlertMessage.vue'
+import ConfirmDialog from '@/components/base/ConfirmDialog.vue'
 
 const auth = useAuthStore()
 const toast = useToastStore()
@@ -23,7 +24,6 @@ const daftar = ref([])
 const loading = ref(true)
 const galat = ref('')
 
-// Formulir untuk tambah dan ubah kategori
 const form = reactive({
   id: null,
   nama: '',
@@ -33,7 +33,10 @@ const form = reactive({
 const errors = ref({})
 const menyimpan = ref(false)
 
-// Memuat data kategori
+const dialogHapus = ref(false)
+const kategoriDipilih = ref(null)
+const menghapus = ref(false)
+
 async function muat() {
   loading.value = true
   galat.value = ''
@@ -47,7 +50,6 @@ async function muat() {
   }
 }
 
-// Memilih kategori untuk diubah
 function pilihUntukDiubah(k) {
   Object.assign(form, {
     id: k.id,
@@ -58,7 +60,6 @@ function pilihUntukDiubah(k) {
   errors.value = {}
 }
 
-// Mengosongkan formulir
 function batal() {
   Object.assign(form, {
     id: null,
@@ -69,7 +70,6 @@ function batal() {
   errors.value = {}
 }
 
-// Menyimpan kategori
 async function simpan() {
   menyimpan.value = true
   errors.value = {}
@@ -86,7 +86,7 @@ async function simpan() {
 
     toast.success(hasil.message)
     batal()
-    muat()
+    await muat()
   } catch (error) {
     errors.value = galatValidasi(error)
 
@@ -98,16 +98,35 @@ async function simpan() {
   }
 }
 
-// Menghapus kategori
-async function hapus(k) {
-  if (!confirm(`Hapus kategori "${k.nama}"?`)) return
+function konfirmasiHapus(k) {
+  kategoriDipilih.value = k
+  dialogHapus.value = true
+}
+
+function batalHapus() {
+  if (menghapus.value) return
+
+  dialogHapus.value = false
+  kategoriDipilih.value = null
+}
+
+async function hapus() {
+  if (!kategoriDipilih.value || menghapus.value) return
+
+  menghapus.value = true
 
   try {
-    const hasil = await deleteKategori(k.id)
+    const hasil = await deleteKategori(kategoriDipilih.value.id)
+
     toast.success(hasil.message)
-    muat()
+    dialogHapus.value = false
+    kategoriDipilih.value = null
+
+    await muat()
   } catch (error) {
     toast.error(pesanGalat(error))
+  } finally {
+    menghapus.value = false
   }
 }
 
@@ -124,7 +143,6 @@ onMounted(muat)
     </div>
 
     <div class="layout-kategori">
-      <!-- Formulir tambah dan ubah kategori -->
       <form class="card" @submit.prevent="simpan">
         <h3 class="card-title">
           {{ form.id ? 'Ubah kategori' : 'Tambah kategori' }}
@@ -161,7 +179,6 @@ onMounted(muat)
         </div>
       </form>
 
-      <!-- Tabel daftar kategori -->
       <section class="card">
         <AlertMessage :message="galat" />
 
@@ -208,9 +225,9 @@ onMounted(muat)
                       v-if="auth.isAdmin"
                       variant="danger"
                       size="sm"
-                      @click="hapus(k)"
+                      @click="konfirmasiHapus(k)"
                     >
-                      <AppIcon name="trash" :size="16" />
+                      <AppIcon name="trash" :size="16" /> Hapus
                     </BaseButton>
                   </div>
                 </td>
@@ -220,6 +237,16 @@ onMounted(muat)
         </div>
       </section>
     </div>
+
+    <ConfirmDialog
+      :show="dialogHapus"
+      title="Hapus kategori?"
+      message="Apakah Anda yakin ingin menghapus kategori"
+      :item-name="kategoriDipilih?.nama || ''"
+      :loading="menghapus"
+      @cancel="batalHapus"
+      @confirm="hapus"
+    />
   </div>
 </template>
 
