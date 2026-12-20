@@ -2,48 +2,40 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import * as authService from '@/services/authService'
 
-// Token juga disimpan di localStorage agar tetap ada setelah halaman dimuat ulang.
+// Store autentikasi pengguna.
 export const useAuthStore = defineStore('auth', () => {
   const token = ref(localStorage.getItem('sipinlab_token') || '')
-  const user = ref(JSON.parse(localStorage.getItem('sipinlab_user') || 'null'))
+  const user = ref(
+    JSON.parse(localStorage.getItem('sipinlab_user') || 'null'),
+  )
 
-  const isLoggedIn = computed(() => Boolean(token.value))
-  const isAdmin = computed(() => user.value?.role === 'admin')
-
-  // Getter untuk mengambil dua huruf pertama nama pengguna.
-  const initials = computed(() => {
-    return user.value?.name
-      ? user.value.name.substring(0, 2).toUpperCase()
-      : ''
-  })
-
-  async function login(email, password) {
-    const hasil = await authService.login(email, password)
-    token.value = hasil.token
-    user.value = hasil.user
-    localStorage.setItem('sipinlab_token', hasil.token)
-    localStorage.setItem('sipinlab_user', JSON.stringify(hasil.user))
-  }
+  const isAuthenticated = computed(() => Boolean(token.value))
 
   async function logout() {
     try {
       await authService.logout()
     } finally {
-      // Sesi lokal tetap dihapus meskipun permintaan ke server gagal
+      // Hapus sesi lokal terlebih dahulu.
       token.value = ''
       user.value = null
       localStorage.removeItem('sipinlab_token')
       localStorage.removeItem('sipinlab_user')
+
+      // Hapus cache API jika Cache API tersedia.
+      try {
+        if ('caches' in window) {
+          await caches.delete('sipinlab-api')
+        }
+      } catch (error) {
+        console.error('Gagal menghapus cache API:', error)
+      }
     }
   }
 
   return {
     token,
     user,
-    isLoggedIn,
-    isAdmin,
-    initials,
-    login,
+    isAuthenticated,
     logout,
   }
 })

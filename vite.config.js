@@ -28,6 +28,15 @@ export default defineConfig({
         background_color: '#f4f6f8',
         theme_color: '#0e7c66',
 
+        shortcuts: [
+          {
+            name: 'Catat Peminjaman',
+            short_name: 'Catat Peminjaman',
+            description: 'Buat pengajuan peminjaman alat laboratorium',
+            url: '/peminjaman/tambah',
+          },
+        ],
+
         icons: [
           {
             src: 'pwa-192x192.png',
@@ -55,7 +64,26 @@ export default defineConfig({
         runtimeCaching: [
           {
             urlPattern: ({ url, request }) =>
+              url.pathname.startsWith('/api/kategori') &&
+              request.method === 'GET',
+
+            handler: 'StaleWhileRevalidate',
+
+            options: {
+              cacheName: 'sipinlab-api',
+              expiration: {
+                maxEntries: 100,
+                maxAgeSeconds: 60 * 60 * 24,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+          {
+            urlPattern: ({ url, request }) =>
               url.pathname.startsWith('/api/') &&
+              !url.pathname.startsWith('/api/kategori') &&
               request.method === 'GET',
 
             handler: 'NetworkFirst',
