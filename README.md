@@ -1,44 +1,100 @@
-# sipinlab-web
+# SIPINLAB — Sistem Informasi Peminjaman Alat Laboratorium
 
-This template should help get you started developing with Vue 3 in Vite.
+SIPINLAB adalah aplikasi berbasis web untuk membantu pengelolaan inventaris alat laboratorium, pencatatan peminjaman, pengembalian, dan pemantauan data alat.
 
-## Recommended IDE Setup
+## Demo Aplikasi
 
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+- **Frontend:** https://sipinlab-web-dev1.vercel.app
+- **Backend API:** https://sipinlab-api-6px4.onrender.com/api
 
-## Recommended Browser Setup
+## Akun Demo
 
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
+| Keterangan | Data |
+|---|---|
+| Email | admin@sipinlab.test |
+| Password | password |
+| Role | Admin |
 
-## Customize configuration
+## Teknologi yang Digunakan
 
-See [Vite Configuration Reference](https://vite.dev/config/).
+### Frontend
+- Vue.js 3
+- Vite
+- JavaScript
+- Vue Router
+- Axios
+- Pinia
 
-## Project Setup
+### Backend
+- Laravel
+- REST API
+- Laravel Sanctum
+- TiDB Cloud sebagai database
 
-```sh
+### Deployment
+- Vercel untuk frontend
+- Render untuk backend
+- TiDB Cloud untuk database
+
+## Fitur Utama
+
+- Autentikasi pengguna.
+- Dashboard admin.
+- Pengelolaan data alat laboratorium.
+- Pencatatan peminjaman alat.
+- Pencatatan pengembalian alat.
+- Pemantauan ketersediaan dan kondisi alat.
+- Dukungan Progressive Web App (PWA).
+- Dukungan akses offline dengan data yang telah tersimpan.
+
+## Menjalankan Frontend Secara Lokal
+
+### 1. Clone Repository
+
+```bash
+git clone https://github.com/Christaliaa/sipinlab-web.git
+cd sipinlab-web
+```
+
+### 2. Install Dependencies
+
+```bash
 npm install
 ```
 
-### Compile and Hot-Reload for Development
+### 3. Konfigurasi Environment
 
-```sh
+Buat file `.env` pada direktori utama:
+
+```env
+VITE_API_URL=https://sipinlab-api-6px4.onrender.com/api
+```
+
+Pastikan URL API diakhiri `/api` tanpa garis miring tambahan.
+
+### 4. Jalankan Development Server
+
+```bash
 npm run dev
 ```
 
-### Compile and Minify for Production
+### 5. Build untuk Production
 
-```sh
+```bash
 npm run build
 ```
 
-### Lint with [ESLint](https://eslint.org/)
+### 6. Jalankan ESLint
 
-```sh
+```bash
 npm run lint
 ```
+
+## Repository
+
+- Frontend: https://github.com/Christaliaa/sipinlab-web
+- Backend: https://github.com/Christaliaa/sipinlab-api
+
+## Versi
+
+**SIPINLAB v1.0.0**
