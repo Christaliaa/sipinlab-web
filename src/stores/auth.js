@@ -1,4 +1,4 @@
-import { defineStore } from 'pinia'
+﻿import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import * as authService from '@/services/authService'
 
@@ -10,6 +10,18 @@ export const useAuthStore = defineStore('auth', () => {
   )
 
   const isAuthenticated = computed(() => Boolean(token.value))
+
+  async function login(email, password) {
+    const data = await authService.login(email, password)
+
+    token.value = data.token
+    user.value = data.user
+
+    localStorage.setItem('sipinlab_token', data.token)
+    localStorage.setItem('sipinlab_user', JSON.stringify(data.user))
+
+    return data
+  }
 
   async function logout() {
     try {
@@ -36,6 +48,7 @@ export const useAuthStore = defineStore('auth', () => {
     token,
     user,
     isAuthenticated,
+    login,
     logout,
   }
 })
