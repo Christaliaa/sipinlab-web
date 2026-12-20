@@ -2,12 +2,14 @@
 import { onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useToastStore } from '@/stores/toast'
+
 import {
   getPeminjaman,
   kembalikanPeminjaman,
 } from '@/services/peminjamanService'
+
 import { pesanGalat } from '@/utils/errors'
-import { formatTanggal } from '@/utils/format'
+import { formatTanggal, tanggalInput } from '@/utils/format'
 
 import AppIcon from '@/components/base/AppIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
@@ -44,6 +46,7 @@ const filter = reactive({
 })
 
 const loading = ref(false)
+const exporting = ref(false)
 const galat = ref('')
 const prosesId = ref(null)
 
@@ -68,6 +71,25 @@ async function muat() {
   }
 }
 
+function hitungHariTerlambat(peminjaman) {
+  const tanggalRencana = peminjaman.tanggal_kembali_rencana
+
+  const tanggalAkhir =
+    peminjaman.tanggal_kembali ||
+    (peminjaman.status !== 'dikembalikan' ? tanggalInput() : null)
+
+  if (!tanggalRencana || !tanggalAkhir) return 0
+
+  const rencana = new Date(`${tanggalRencana}T00:00:00`)
+  const akhir = new Date(`${tanggalAkhir}T00:00:00`)
+
+  const selisih = Math.floor(
+    (akhir.getTime() - rencana.getTime()) / (1000 * 60 * 60 * 24),
+  )
+
+  return Math.max(0, selisih)
+}
+
 function pilihTab(status) {
   filter.status = status
   filter.page = 1
@@ -77,6 +99,13 @@ function pilihTab(status) {
 function pindahHalaman(halaman) {
   filter.page = halaman
   muat()
+}
+
+function cetakPeminjaman(id) {
+  router.push({
+    name: 'peminjaman-cetak',
+    params: { id },
+  })
 }
 
 async function kembalikan(peminjaman) {
@@ -98,6 +127,125 @@ async function kembalikan(peminjaman) {
     toast.error(pesanGalat(error))
   } finally {
     prosesId.value = null
+  }
+}
+
+// Mengamankan isi CSV agar karakter khusus tidak merusak kolom.
+function escapeCsv(value) {
+  let text = String(value ?? '')
+
+  // Mencegah teks dianggap sebagai formula oleh spreadsheet.
+  if (/^[=+\-@]/.test(text)) {
+    text = `'${text}`
+  }
+
+  return `"${text.replace(/"/g, '""')}"`
+}
+
+// Mengekspor seluruh data sesuai tab dan pencarian aktif.
+async function exportCsv() {
+  exporting.value = true
+
+  try {
+    const seluruhData = []
+    let halaman = 1
+    let halamanTerakhir = 1
+
+    do {
+      const hasil = await getPeminjaman({
+        status: filter.status,
+        search: filter.search,
+        page: halaman,
+        per_page: 100,
+      })
+
+      seluruhData.push(...(hasil.data ?? []))
+
+      halamanTerakhir = Number(hasil.meta?.last_page ?? 1)
+      halaman += 1
+    } while (halaman <= halamanTerakhir)
+
+    if (seluruhData.length === 0) {
+      toast.error('Tidak ada data peminjaman untuk diekspor.')
+      return
+    }
+
+    const headers = [
+      'Kode Transaksi',
+      'Nama Peminjam',
+      'NIM',
+      'Kode Alat',
+      'Nama Alat',
+      'Jumlah',
+      'Tanggal Pinjam',
+      'Rencana Kembali',
+      'Tanggal Kembali Aktual',
+      'Hari Terlambat',
+      'Status',
+      'Catatan',
+    ]
+
+    const rows = seluruhData.map((p) => {
+      const hariTerlambat = hitungHariTerlambat(p)
+
+      const status = p.terlambat
+        ? 'Terlambat'
+        : p.status === 'dikembalikan'
+          ? 'Dikembalikan'
+          : 'Dipinjam'
+
+      return [
+        p.kode,
+        p.nama_peminjam,
+        p.nim,
+        p.alat?.kode ?? '',
+        p.alat?.nama ?? '',
+        p.jumlah,
+        p.tanggal_pinjam,
+        p.tanggal_kembali_rencana,
+        p.tanggal_kembali ?? '',
+        hariTerlambat,
+        status,
+        p.catatan ?? '',
+      ]
+    })
+
+    // Gunakan titik koma agar kolom terpisah di Excel
+    // dengan pengaturan regional yang menggunakan titik koma.
+    const delimiter = ';'
+
+    const isiCsv = [
+      headers.map(escapeCsv).join(delimiter),
+      ...rows.map((row) => row.map(escapeCsv).join(delimiter)),
+    ].join('\r\n')
+
+    // BOM UTF-8 agar karakter terbaca dengan benar di Excel.
+    const blob = new Blob(
+      ['\uFEFF', isiCsv],
+      { type: 'text/csv;charset=utf-8;' },
+    )
+
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+
+    const namaStatus = filter.status || 'semua'
+
+    link.href = url
+    link.download = `peminjaman-${namaStatus}-${tanggalInput()}.csv`
+
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+
+    URL.revokeObjectURL(url)
+
+    toast.success(
+      `${seluruhData.length} data peminjaman berhasil diekspor.`,
+    )
+  } catch (error) {
+    toast.error(pesanGalat(error))
+  } finally {
+    exporting.value = false
   }
 }
 
@@ -124,10 +272,22 @@ onMounted(muat)
         <p>Catat dan pantau peminjaman alat.</p>
       </div>
 
-      <BaseButton @click="router.push('/peminjaman/tambah')">
-        <AppIcon name="plus" :size="18" />
-        Catat Peminjaman
-      </BaseButton>
+      <div class="header-actions">
+        <BaseButton
+          variant="secondary"
+          :loading="exporting"
+          :disabled="exporting"
+          @click="exportCsv"
+        >
+          <AppIcon name="download" :size="18" />
+          Export CSV
+        </BaseButton>
+
+        <BaseButton @click="router.push('/peminjaman/tambah')">
+          <AppIcon name="plus" :size="18" />
+          Catat Peminjaman
+        </BaseButton>
+      </div>
     </div>
 
     <section class="card">
@@ -164,6 +324,7 @@ onMounted(muat)
               <th>Alat</th>
               <th>Tgl. Pinjam</th>
               <th>Rencana Kembali</th>
+              <th>Terlambat (hari)</th>
               <th>Status</th>
               <th class="text-right">Aksi</th>
             </tr>
@@ -198,6 +359,17 @@ onMounted(muat)
               </td>
 
               <td>
+                <span
+                  v-if="hitungHariTerlambat(p) > 0"
+                  class="late-days"
+                >
+                  {{ hitungHariTerlambat(p) }} hari
+                </span>
+
+                <span v-else class="text-muted">-</span>
+              </td>
+
+              <td>
                 <StatusBadge
                   :value="p.terlambat ? 'terlambat' : p.status"
                 />
@@ -205,6 +377,15 @@ onMounted(muat)
 
               <td>
                 <div class="actions">
+                  <BaseButton
+                    variant="ghost"
+                    size="sm"
+                    @click="cetakPeminjaman(p.id)"
+                  >
+                    <AppIcon name="printer" :size="16" />
+                    Cetak
+                  </BaseButton>
+
                   <BaseButton
                     v-if="p.status === 'dipinjam'"
                     variant="secondary"
@@ -240,6 +421,12 @@ onMounted(muat)
 </template>
 
 <style scoped>
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .tabs {
   display: flex;
   gap: var(--space-1);
@@ -280,5 +467,18 @@ code {
   background: var(--color-bg);
   padding: 2px 6px;
   border-radius: var(--radius-sm);
+}
+
+.late-days {
+  color: var(--color-danger);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .header-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
 }
 </style>
