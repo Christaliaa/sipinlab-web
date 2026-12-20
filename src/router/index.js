@@ -98,14 +98,14 @@ const router = createRouter({
 router.beforeEach((to) => {
   const auth = useAuthStore()
 
-  if (to.matched.some((record) => record.meta.requiresAuth) && !auth.isLoggedIn) {
+  if (to.matched.some((record) => record.meta.requiresAuth) && !auth.isAuthenticated) {
     return {
       name: 'login',
       query: { redirect: to.fullPath },
     }
   }
 
-  if (to.meta.guest && auth.isLoggedIn) {
+  if (to.meta.guest && auth.isAuthenticated) {
     return { name: 'dashboard' }
   }
 })
@@ -117,3 +117,4 @@ router.afterEach((to) => {
 })
 
 export default router
+
